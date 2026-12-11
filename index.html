@@ -54,7 +54,7 @@
           </div>
           <div class="explorer-heading-right">
             <span class="explored-status"><span class="live-dot"></span> DATOS DEL MUNDO</span>
-            <button class="view-toggle" id="view-toggle" type="button" aria-pressed="true"><span class="toggle-icon">◇</span> TERRENO 3D <span class="toggle-switch"></span></button>
+            <button class="view-toggle" id="view-toggle" type="button" aria-pressed="false" title="El terreno 3D se activa al acercar a unos 450 bloques"><span class="toggle-icon">◇</span> TERRENO 3D <span class="toggle-switch"></span></button>
           </div>
         </div>
 
@@ -93,7 +93,7 @@
                 <span class="world-check">✓</span>
               </div>
               <div class="stat-pair">
-                <div><span class="stat-number" id="chunk-count">—</span><span class="stat-label">CHUNKS</span></div>
+                <div><span class="stat-number" id="chunk-count">—</span><span class="stat-label">CHUNKS EN ZIP</span></div>
                 <div><span class="stat-number" id="height-range">—</span><span class="stat-label">RANGO Y</span></div>
               </div>
               <div class="sidebar-rule"></div>
@@ -103,6 +103,7 @@
                 <span><i class="legend-swatch water"></i> Agua</span>
                 <span><i class="legend-swatch stone"></i> Roca</span>
                 <span><i class="legend-swatch custom"></i> Superficie de add-on</span>
+                <span><i class="legend-swatch missing"></i> Sin datos guardados</span>
               </div>
             </div>
             <div class="coordinates-card">
@@ -137,14 +138,14 @@
                 <div class="map-grid-lines" aria-hidden="true"></div>
               </div>
               <div class="map-compass" aria-hidden="true"><span>N</span><i></i></div>
-              <div class="map-scale"><span></span> <b id="map-scale-label">3 CHUNKS = 48 BLOQUES</b></div>
+              <div class="map-scale"><span></span> <b id="map-scale-label">1 CHUNK = 16 BLOQUES</b></div>
               <div class="map-empty" id="map-empty" hidden>
                 <span>◌</span>
                 <strong>Mapa no generado</strong>
                 <p>Vuelve a ejecutar el generador de datos para crear el atlas de Tacho World 2.</p>
               </div>
             </div>
-            <div class="map-footer"><span><i class="footer-dot"></i> SUPERFICIE MUESTREADA DEL MUNDO GUARDADO</span><span id="map-bounds">—</span></div>
+            <div class="map-footer"><span><i class="footer-dot"></i> ZONAS OSCURAS: SIN CHUNKS EN EL ZIP</span><span id="map-bounds">—</span></div>
           </div>
         </div>
         <div class="scroll-caption"><span class="scroll-caption-line"></span><span>RELIEVE 3D DESDE LAS ALTURAS GUARDADAS</span><span class="scroll-caption-line"></span></div>

@@ -167,6 +167,7 @@ h2 { font-size: clamp(25px, 3vw, 35px); margin: 0; }
 .legend-swatch.water { background: #478c93; }
 .legend-swatch.stone { background: #8e9687; }
 .legend-swatch.custom { background: #c0cb6d; }
+.legend-swatch.missing { background: #121b16; border: 1px solid #536159; }
 .coordinates-card { padding: 13px 15px 12px; }
 .coordinates-top { display: flex; justify-content: space-between; align-items: center; }
 .crosshair { color: var(--lime); font-size: 16px; }

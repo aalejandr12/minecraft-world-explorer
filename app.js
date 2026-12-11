@@ -20,6 +20,9 @@ const TERRAIN_LABELS = {
 };
 
 const ICONS = ["▥", "◈", "⌁", "✳", "▧", "⌂", "◇", "▦"];
+const MAX_ZOOM = 32;
+const ZOOM_FACTOR = 1.2;
+const TERRAIN_DETAIL_DISTANCE = 450;
 const mapCanvas = document.querySelector("#world-map");
 const mapContext = mapCanvas.getContext("2d", { alpha: false });
 const terrainCanvas = document.querySelector("#world-3d");
@@ -32,7 +35,8 @@ const searchInput = document.querySelector("#addon-search");
 let worldData;
 let currentFilter = "all";
 let zoom = 1;
-let forceDepth = true;
+let forceDepth = false;
+let depthOverride = null;
 let heights;
 let terrain;
 let present;
@@ -119,8 +123,9 @@ function drawMap() {
     `${surfaceMinY}–${surfaceMaxY}`;
   document.querySelector("#map-bounds").textContent =
     `X ${worldData.map.chunkOrigin.x * 16} … ${(worldData.map.chunkOrigin.x + width * worldData.map.chunkStep) * 16}  /  Z ${worldData.map.chunkOrigin.z * 16} … ${(worldData.map.chunkOrigin.z + height * worldData.map.chunkStep) * 16}`;
+  const chunkUnit = worldData.map.chunkStep === 1 ? "CHUNK" : "CHUNKS";
   document.querySelector("#map-scale-label").textContent =
-    `${worldData.map.chunkStep} CHUNKS = ${worldData.map.chunkStep * 16} BLOQUES`;
+    `${worldData.map.chunkStep} ${chunkUnit} = ${worldData.map.chunkStep * 16} BLOQUES`;
   mapEmpty.hidden = true;
 }
 
@@ -142,7 +147,8 @@ function renderTerrain3d() {
   const pitchSine = Math.sin(cameraPitch);
   const centerX = cameraTarget?.x ?? (width - 1) / 2;
   const centerZ = cameraTarget?.z ?? (height - 1) / 2;
-  const maxElevation = Math.max(1, (surfaceMaxY - surfaceMinY) / 48);
+  const verticalScale = chunkStep * 16;
+  const maxElevation = Math.max(1, (surfaceMaxY - surfaceMinY) / verticalScale);
   const extentX = Math.abs(cosine) * width + Math.abs(sine) * height;
   const extentZ = Math.abs(sine) * width + Math.abs(cosine) * height;
   const projectedHeight = extentZ * pitchCosine + maxElevation * pitchSine;
@@ -174,7 +180,7 @@ function renderTerrain3d() {
     for (let column = 0; column < width; column += 1) {
       const index = row * width + column;
       if (!present[index]) continue;
-      const elevation = Math.max(0, (heights[index] - surfaceMinY) / 48);
+      const elevation = Math.max(0, (heights[index] - surfaceMinY) / verticalScale);
       const x = column;
       const z = height - 1 - row;
       const neighbors = [
@@ -192,7 +198,7 @@ function renderTerrain3d() {
       const points = corners.map(([cornerX, cornerZ]) => project(cornerX, cornerZ, elevation));
       const left = column > 0 && present[index - 1] ? heights[index - 1] : heights[index];
       const above = row > 0 && present[index - width] ? heights[index - width] : heights[index];
-      const slope = ((heights[index] - left) + (above - heights[index])) / 48;
+      const slope = ((heights[index] - left) + (above - heights[index])) / verticalScale;
       const light = Math.max(0.7, Math.min(1.18, 0.92 + slope * 0.08 + elevation * 0.025));
       tiles.push({
         index,
@@ -217,7 +223,7 @@ function renderTerrain3d() {
       if (neighbor.x < 0 || neighbor.x >= width || neighbor.row < 0 || neighbor.row >= height) continue;
       const neighborIndex = neighbor.row * width + neighbor.x;
       if (!present[neighborIndex] || heights[neighborIndex] >= heights[tile.index]) continue;
-      const lower = Math.max(0, (heights[neighborIndex] - surfaceMinY) / 48);
+      const lower = Math.max(0, (heights[neighborIndex] - surfaceMinY) / verticalScale);
       const next = (edge + 1) % 4;
       const side = [
         tile.points[edge],
@@ -244,7 +250,7 @@ function renderTerrain3d() {
     const gridX = (marker.x / 16 - chunkOrigin.x) / chunkStep;
     const gridZ = (marker.z / 16 - chunkOrigin.z) / chunkStep;
     if (gridX < 0 || gridZ < 0 || gridX >= width || gridZ >= height) continue;
-    const point = project(gridX, gridZ, Math.max(0, ((marker.y || surfaceMinY) - surfaceMinY) / 48) + 0.15);
+    const point = project(gridX, gridZ, Math.max(0, ((marker.y || surfaceMinY) - surfaceMinY) / verticalScale) + 0.15);
     terrainContext.beginPath();
     terrainContext.arc(point.x, point.y, marker.kind === "selected" ? 5 : 4, 0, Math.PI * 2);
     terrainContext.fillStyle = marker.kind === "structure" ? "#ffcf70" :
@@ -254,6 +260,77 @@ function renderTerrain3d() {
     terrainContext.strokeStyle = "#18231d";
     terrainContext.stroke();
   }
+}
+
+function setDepthMode(enabled, manual = false) {
+  if (manual) depthOverride = enabled;
+  if (forceDepth === enabled) return;
+  if (!worldData?.map) {
+    forceDepth = enabled;
+    mapViewport.classList.toggle("is-3d", forceDepth);
+    document.querySelector("#view-toggle").setAttribute("aria-pressed", String(forceDepth));
+    return;
+  }
+  const { width, height, chunkOrigin, chunkStep } = worldData.map;
+  let target = null;
+  if (enabled) {
+    if (selectedLocation) {
+      target = {
+        x: (selectedLocation.x / 16 - chunkOrigin.x) / chunkStep,
+        z: (selectedLocation.z / 16 - chunkOrigin.z) / chunkStep,
+      };
+    } else {
+      const mapBounds = mapCanvas.getBoundingClientRect();
+      const viewportBounds = mapViewport.getBoundingClientRect();
+      if (mapBounds.width && mapBounds.height) {
+        const centerColumn = (viewportBounds.left + viewportBounds.width / 2 - mapBounds.left) /
+          mapBounds.width * width;
+        const centerRow = (viewportBounds.top + viewportBounds.height / 2 - mapBounds.top) /
+          mapBounds.height * height;
+        target = {
+          x: Math.max(0, Math.min(width - 1, centerColumn)),
+          z: height - 1 - Math.max(0, Math.min(height - 1, centerRow)),
+        };
+      }
+    }
+  } else {
+    target = cameraTarget || { x: (width - 1) / 2, z: (height - 1) / 2 };
+  }
+  if (enabled && target) target = nearestPresentTarget(target);
+  forceDepth = enabled;
+  mapViewport.classList.toggle("is-3d", forceDepth);
+  if (target) {
+    cameraTarget = target;
+    if (!forceDepth) {
+      centerOn({
+        x: (chunkOrigin.x + target.x * chunkStep) * 16 + 8,
+        z: (chunkOrigin.z + (height - 1 - target.z) * chunkStep) * 16 + 8,
+      });
+    }
+  }
+  document.querySelector("#view-toggle").setAttribute("aria-pressed", String(forceDepth));
+  renderToolPanel(activeTool);
+  drawMapMarkers();
+  updateDepth();
+}
+
+function nearestPresentTarget(target) {
+  const { width, height } = worldData.map;
+  const targetRow = height - 1 - target.z;
+  let nearest = target;
+  let nearestDistance = Infinity;
+
+  for (let index = 0; index < present.length; index += 1) {
+    if (!present[index]) continue;
+    const column = index % width;
+    const row = Math.floor(index / width);
+    const distance = (column - target.x) ** 2 + (row - targetRow) ** 2;
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearest = { x: column, z: height - 1 - row };
+    }
+  }
+  return nearest;
 }
 
 function isInsidePolygon(point, polygon) {
@@ -279,7 +356,9 @@ function selectTerrainAt(event) {
   for (let index = terrainHitTiles.length - 1; index >= 0; index -= 1) {
     const tile = terrainHitTiles[index];
     if (isInsidePolygon(point, tile.points)) {
-      updateSelectedLocation(getLocationAt(tile.column, tile.row));
+      const location = getLocationAt(tile.column, tile.row);
+      updateSelectedLocation(location);
+      centerOn(location);
       return;
     }
   }
@@ -475,7 +554,7 @@ function renderToolPanel(tool) {
   } else if (tool === "display") {
     panel.innerHTML = `
       <div class="tool-panel-heading"><div><strong>Visualización</strong>
-        <p>Activa u oculta las marcas dibujadas sobre la superficie.</p></div></div>
+        <p>El terreno 3D se activa al acercar a unos 450 bloques. Usa el control para fijar una vista manual; Centrar restaura el modo automático.</p></div></div>
       <div class="tool-options">
         <label><input id="toggle-pins" type="checkbox" ${showPins ? "checked" : ""}> Pines guardados</label>
         <label><input id="toggle-structures" type="checkbox" ${showStructureMarkers ? "checked" : ""}> Estructuras con coordenadas</label>
@@ -558,10 +637,17 @@ function findSurface(typeId) {
 }
 
 function setZoom(nextZoom) {
-  zoom = Math.max(0.7, Math.min(1.8, nextZoom));
+  zoom = Math.max(0.7, Math.min(MAX_ZOOM, nextZoom));
   mapSheet.style.setProperty("--map-scale", zoom.toFixed(2));
   document.querySelector("#zoom-value").textContent = `${Math.round(zoom * 100)}%`;
+  if (depthOverride === null && worldData?.map) setDepthMode(zoom >= getDetailZoom());
   renderTerrain3d();
+}
+
+function getDetailZoom() {
+  const { width, height, chunkStep } = worldData.map;
+  return Math.max(1.35,
+    Math.max(width, height) * chunkStep * 16 / TERRAIN_DETAIL_DISTANCE);
 }
 
 function showCoordinates(event) {
@@ -615,6 +701,7 @@ async function loadWorld() {
     decodeMap(worldData.map);
     mapViewport.classList.toggle("is-3d", forceDepth);
     drawMap();
+    if (depthOverride === null) setDepthMode(zoom >= getDetailZoom());
     renderAddons();
     document.querySelector("#addon-count").textContent = worldData.addons.length.toString().padStart(2, "0");
     document.querySelector("#stack-addon-count").textContent = `${worldData.addons.length} capas`;
@@ -650,9 +737,10 @@ async function loadWorld() {
   }
 }
 
-document.querySelector("#zoom-in").addEventListener("click", () => setZoom(zoom + 0.15));
-document.querySelector("#zoom-out").addEventListener("click", () => setZoom(zoom - 0.15));
+document.querySelector("#zoom-in").addEventListener("click", () => setZoom(zoom * ZOOM_FACTOR));
+document.querySelector("#zoom-out").addEventListener("click", () => setZoom(zoom / ZOOM_FACTOR));
 document.querySelector("#reset-view").addEventListener("click", () => {
+  depthOverride = null;
   setZoom(1);
   panX = 0;
   panY = 0;
@@ -667,12 +755,7 @@ document.querySelector("#reset-view").addEventListener("click", () => {
   updateDepth();
 });
 document.querySelector("#view-toggle").addEventListener("click", (event) => {
-  forceDepth = !forceDepth;
-  event.currentTarget.setAttribute("aria-pressed", String(forceDepth));
-  mapViewport.classList.toggle("is-3d", forceDepth);
-  renderToolPanel(activeTool);
-  drawMapMarkers();
-  updateDepth();
+  setDepthMode(!forceDepth, true);
 });
 mapCanvas.addEventListener("click", showCoordinates);
 mapCanvas.addEventListener("pointerdown", (event) => {
@@ -701,8 +784,8 @@ mapCanvas.addEventListener("keydown", (event) => {
   else if (event.key === "ArrowRight") panX -= step;
   else if (event.key === "ArrowUp") panY += step;
   else if (event.key === "ArrowDown") panY -= step;
-  else if (event.key === "+" || event.key === "=") setZoom(zoom + 0.15);
-  else if (event.key === "-") setZoom(zoom - 0.15);
+  else if (event.key === "+" || event.key === "=") setZoom(zoom * ZOOM_FACTOR);
+  else if (event.key === "-") setZoom(zoom / ZOOM_FACTOR);
   else return;
   event.preventDefault();
   mapSheet.style.setProperty("--map-x", `${panX}px`);
@@ -734,8 +817,8 @@ terrainCanvas.addEventListener("pointerup", () => {
 });
 terrainCanvas.addEventListener("pointercancel", () => { cameraPointer = null; });
 terrainCanvas.addEventListener("keydown", (event) => {
-  if (event.key === "+" || event.key === "=") setZoom(zoom + 0.15);
-  else if (event.key === "-") setZoom(zoom - 0.15);
+  if (event.key === "+" || event.key === "=") setZoom(zoom * ZOOM_FACTOR);
+  else if (event.key === "-") setZoom(zoom / ZOOM_FACTOR);
   else if (event.key.toLowerCase() === "n") cameraYaw = -0.62;
   else if (event.key === "ArrowLeft") cameraYaw -= 0.08;
   else if (event.key === "ArrowRight") cameraYaw += 0.08;
@@ -755,7 +838,7 @@ terrainCanvas.addEventListener("keydown", (event) => {
 });
 mapViewport.addEventListener("wheel", (event) => {
   event.preventDefault();
-  setZoom(zoom + (event.deltaY < 0 ? 0.1 : -0.1));
+  setZoom(zoom * (event.deltaY < 0 ? ZOOM_FACTOR : 1 / ZOOM_FACTOR));
 }, { passive: false });
 window.addEventListener("resize", renderTerrain3d);
 searchInput.addEventListener("input", renderAddons);
@@ -812,9 +895,7 @@ document.querySelector("#tool-panel").addEventListener("change", (event) => {
     showStructureMarkers = event.target.checked;
     drawMapMarkers();
   } else if (event.target.id === "toggle-depth") {
-    forceDepth = event.target.checked;
-    document.querySelector("#view-toggle").setAttribute("aria-pressed", String(forceDepth));
-    updateDepth();
+    setDepthMode(event.target.checked, true);
   }
 });
 

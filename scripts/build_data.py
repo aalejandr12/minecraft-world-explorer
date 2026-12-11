@@ -18,7 +18,7 @@ import amulet
 
 WORLD_NAME = "Tacho World 2"
 WORLD_PREFIX = f"worlds/{WORLD_NAME}/"
-CHUNK_STEP = 3
+CHUNK_STEP = 1
 AIR_NAMES = {
     "minecraft:air",
     "minecraft:cave_air",

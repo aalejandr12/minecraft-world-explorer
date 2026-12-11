@@ -27,10 +27,10 @@ El generador extrae temporalmente solo `worlds/Tacho World 2`, lee los paquetes 
 ## Qué muestra el mapa
 
 - Solo el Overworld y los chunks que tienen datos guardados en el mundo.
-- Un punto de superficie por cada celda de 3 × 3 chunks (48 × 48 bloques), coloreado por el bloque superior y sombreado según la elevación.
+- Un punto de superficie por cada chunk guardado (16 × 16 bloques), coloreado por el bloque superior y sombreado según la elevación.
 - La semilla guardada en `level.dat`, las coordenadas X/Z y la altura aproximada al seleccionar una celda.
-- Una vista de terreno 3D construida con las alturas y clases de superficie del mundo exportado.
+- Una vista de terreno 3D construida con las alturas y clases de superficie del mundo exportado; se activa al acercar a una zona de unos 450 bloques.
 - Add-ons activos agrupados por paquete; los recursos de Pokémon no aparecen.
 - Pines guardados solo en el almacenamiento local del navegador.
 
-El mapa representa terreno ya guardado en el mundo; no vuelve a generar terreno a partir de la semilla. Aunque el ZIP enumera add-ons como **Better Structures**, no contiene un índice de coordenadas de las estructuras que esos paquetes generaron. Por eso el atlas lista esos paquetes, pero no inventa marcadores para estructuras cuyas ubicaciones no se pueden verificar en los datos incluidos.
+El mapa incluye todos los chunks del Overworld que están guardados en el mundo del ZIP; las áreas que nunca se generaron no existen en los datos y no se pueden completar de forma fiable solo con la semilla. Aunque el ZIP incluye add-ons como **Better Structures**, no contiene un índice de coordenadas de las estructuras generadas. Por eso el atlas lista esos paquetes, pero no inventa marcadores para estructuras cuyas ubicaciones no se pueden verificar.
