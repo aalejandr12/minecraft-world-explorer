@@ -8,6 +8,7 @@ import json
 import logging
 import re
 import shutil
+import struct
 import tempfile
 import zipfile
 from pathlib import Path
@@ -149,6 +150,20 @@ def read_active_packs(archive):
     return packs
 
 
+def read_world_seed(archive):
+    marker = b"\x04\x0a\x00RandomSeed"
+    with zipfile.ZipFile(archive) as source:
+        level_data = source.read(f"{WORLD_PREFIX}level.dat")
+    offset = level_data.find(marker)
+    if offset < 0 or level_data.find(marker, offset + len(marker)) >= 0:
+        raise ValueError("Tacho World 2 has no unique RandomSeed in level.dat.")
+    value_offset = offset + len(marker)
+    value_end = value_offset + struct.calcsize("<q")
+    if value_end > len(level_data):
+        raise ValueError("Tacho World 2 has a truncated RandomSeed in level.dat.")
+    return struct.unpack_from("<q", level_data, value_offset)[0]
+
+
 def block_name(block):
     return getattr(block, "namespaced_name", str(block)).lower()
 
@@ -276,6 +291,7 @@ def main():
     if not args.archive.is_file():
         parser.error(f"Archive not found: {args.archive}")
 
+    seed = read_world_seed(args.archive)
     packs = read_active_packs(args.archive)
     with tempfile.TemporaryDirectory(prefix="tacho-world2-") as temp_dir:
         world_path = extract_world(args.archive, Path(temp_dir))
@@ -286,6 +302,7 @@ def main():
             "name": WORLD_NAME,
             "edition": "Bedrock",
             "dimension": map_data.pop("dimension"),
+            "seed": str(seed),
         },
         "map": map_data,
         "packs": packs,

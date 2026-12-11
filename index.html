@@ -33,7 +33,7 @@
         <div class="intro-copy">
           <p class="eyebrow"><span class="eyebrow-line"></span> ATLAS DE MUNDO <span class="eyebrow-divider">/</span> 01</p>
           <h1>Tu mundo,<br><em>capa por capa.</em></h1>
-          <p class="intro-description">Una vista del terreno explorado de Tacho World 2, con sus add-ons activos y un mapa que cobra profundidad al desplazarte.</p>
+          <p class="intro-description">Explora el terreno guardado de Tacho World 2. La semilla y los add-ons están identificados; las ubicaciones se muestran solo cuando existen datos reales del mundo.</p>
           <div class="world-tag"><span class="tag-cube">▦</span><span id="world-label">TACHO WORLD 2</span><span class="tag-divider"></span><span>BEDROCK</span></div>
         </div>
         <div class="intro-aside" aria-hidden="true">
@@ -54,9 +54,34 @@
           </div>
           <div class="explorer-heading-right">
             <span class="explored-status"><span class="live-dot"></span> DATOS DEL MUNDO</span>
-            <button class="view-toggle" id="view-toggle" type="button" aria-pressed="false"><span class="toggle-icon">◇</span> PROFUNDIDAD <span class="toggle-switch"></span></button>
+            <button class="view-toggle" id="view-toggle" type="button" aria-pressed="true"><span class="toggle-icon">◇</span> TERRENO 3D <span class="toggle-switch"></span></button>
           </div>
         </div>
+
+        <div class="world-controls">
+          <div class="dimension-tabs" role="group" aria-label="Dimensión del mundo">
+            <button type="button" class="dimension-tab active" aria-pressed="true">Overworld</button>
+            <button type="button" class="dimension-tab" disabled title="Este atlas solo contiene el Overworld">Nether</button>
+            <button type="button" class="dimension-tab" disabled title="Este atlas solo contiene el Overworld">The End</button>
+          </div>
+          <div class="seed-control">
+            <span class="seed-label">SEMILLA DEL MUNDO</span>
+            <strong id="seed-value">Cargando…</strong>
+            <span id="seed-edition">BEDROCK</span>
+            <button id="copy-seed" type="button" aria-label="Copiar semilla">COPIAR</button>
+            <button id="share-view" type="button">COMPARTIR</button>
+          </div>
+        </div>
+
+        <nav class="map-tool-tabs" aria-label="Herramientas del mapa">
+          <button type="button" class="map-tool active" data-tool="biomes" aria-pressed="true">Terreno</button>
+          <button type="button" class="map-tool" data-tool="structures" aria-pressed="false">Estructuras</button>
+          <button type="button" class="map-tool" data-tool="find" aria-pressed="false">Buscar</button>
+          <button type="button" class="map-tool" data-tool="pins" aria-pressed="false">Pines</button>
+          <button type="button" class="map-tool" data-tool="display" aria-pressed="false">Visualización</button>
+          <button type="button" class="map-tool" data-tool="goto" aria-pressed="false">Ir a</button>
+        </nav>
+        <section class="tool-panel" id="tool-panel" aria-live="polite" hidden></section>
 
         <div class="map-grid" id="map-scrolly">
           <aside class="map-sidebar">
@@ -77,31 +102,38 @@
                 <span><i class="legend-swatch grass"></i> Vegetación</span>
                 <span><i class="legend-swatch water"></i> Agua</span>
                 <span><i class="legend-swatch stone"></i> Roca</span>
-                <span><i class="legend-swatch custom"></i> Bloque de add-on</span>
+                <span><i class="legend-swatch custom"></i> Superficie de add-on</span>
               </div>
             </div>
             <div class="coordinates-card">
               <div class="coordinates-top"><span class="card-kicker">PUNTO DEL MAPA</span><span class="crosshair">⌖</span></div>
               <div class="coordinates-value" id="coordinates">X <b>—</b> <span>/</span> Z <b>—</b></div>
               <p id="surface-info">Selecciona un chunk para ver sus coordenadas.</p>
+              <div class="location-actions">
+                <button id="copy-coordinates" type="button" disabled>Copiar</button>
+                <button id="save-pin" type="button" disabled>Guardar pin</button>
+              </div>
             </div>
-            <div class="map-tip"><span>↘</span><p>Desplázate para inclinar el terreno<br>y explorar el mapa en 3D.</p></div>
+            <div class="map-tip"><span>↘</span><p>Arrastra para girar el terreno<br>y usa la rueda para acercar.</p></div>
           </aside>
 
           <div class="map-panel">
             <div class="map-toolbar">
               <div class="map-label"><span class="map-label-dot"></span> TACHO WORLD 2 <span class="toolbar-slash">/</span> SUPERFICIE</div>
               <div class="map-tools">
+                <button id="save-picture" type="button" aria-label="Guardar imagen del mapa">IMG</button>
                 <button id="zoom-out" type="button" aria-label="Alejar mapa">−</button>
                 <span id="zoom-value">100%</span>
                 <button id="zoom-in" type="button" aria-label="Acercar mapa">+</button>
                 <span class="toolbar-separator"></span>
                 <button id="reset-view" class="reset-button" type="button">CENTRAR</button>
+                <button id="fullscreen-map" type="button" aria-label="Pantalla completa">⛶</button>
               </div>
             </div>
             <div class="map-viewport" id="map-viewport">
               <div class="map-sheet" id="map-sheet">
-                <canvas id="world-map" aria-label="Mapa de superficie explorada de Tacho World 2" role="img"></canvas>
+                <canvas id="world-map" aria-label="Mapa de superficie guardada de Tacho World 2" role="img" tabindex="0"></canvas>
+                <canvas id="world-3d" aria-label="Terreno 3D de Tacho World 2. Arrastra para girar; rueda para acercar." role="application" tabindex="0"></canvas>
                 <div class="map-grid-lines" aria-hidden="true"></div>
               </div>
               <div class="map-compass" aria-hidden="true"><span>N</span><i></i></div>
@@ -112,10 +144,10 @@
                 <p>Vuelve a ejecutar el generador de datos para crear el atlas de Tacho World 2.</p>
               </div>
             </div>
-            <div class="map-footer"><span><i class="footer-dot"></i> SUPERFICIE MUESTREADA DEL MUNDO</span><span id="map-bounds">—</span></div>
+            <div class="map-footer"><span><i class="footer-dot"></i> SUPERFICIE MUESTREADA DEL MUNDO GUARDADO</span><span id="map-bounds">—</span></div>
           </div>
         </div>
-        <div class="scroll-caption"><span class="scroll-caption-line"></span><span>EL TERRENO SE ELEVA AL AVANZAR</span><span class="scroll-caption-line"></span></div>
+        <div class="scroll-caption"><span class="scroll-caption-line"></span><span>RELIEVE 3D DESDE LAS ALTURAS GUARDADAS</span><span class="scroll-caption-line"></span></div>
       </section>
 
       <section class="addons-section section-shell" id="addons">
