@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111a16">
+    <meta name="description" content="Explora el mapa de Tacho World 2 y los add-ons activos en Minecraft Bedrock.">
+    <title>Tacho World 2 — World Atlas</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%23c8f169'/%3E%3Cpath d='M9 10h10v10H9zm12 0h10v10H21zM9 22h10v9H9zm12 0h10v9H21z' fill='%23111a16'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="styles.css">
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="World Atlas, inicio">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>WORLD<span class="brand-light">ATLAS</span></span>
+      </a>
+      <nav class="main-nav" aria-label="Navegación principal">
+        <a class="active" href="#mapa">Mapa</a>
+        <a href="#addons">Add-ons</a>
+      </nav>
+      <div class="header-meta">
+        <span class="live-dot"></span>
+        <span>MUNDO BEDROCK</span>
+        <span class="header-separator"></span>
+        <span id="header-world">TACHO WORLD 2</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="intro section-shell" id="mapa">
+        <div class="intro-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> ATLAS DE MUNDO <span class="eyebrow-divider">/</span> 01</p>
+          <h1>Tu mundo,<br><em>capa por capa.</em></h1>
+          <p class="intro-description">Una vista del terreno explorado de Tacho World 2, con sus add-ons activos y un mapa que cobra profundidad al desplazarte.</p>
+          <div class="world-tag"><span class="tag-cube">▦</span><span id="world-label">TACHO WORLD 2</span><span class="tag-divider"></span><span>BEDROCK</span></div>
+        </div>
+        <div class="intro-aside" aria-hidden="true">
+          <div class="orbit orbit-one"></div>
+          <div class="orbit orbit-two"></div>
+          <div class="orbit-dot"></div>
+          <div class="axis-label axis-x">X</div>
+          <div class="axis-label axis-z">Z</div>
+          <div class="coordinate-note">OVERWORLD<br><strong>EXPLORADO</strong></div>
+        </div>
+      </section>
+
+      <section class="explorer section-shell" aria-label="Explorador del mundo">
+        <div class="explorer-heading">
+          <div>
+            <p class="eyebrow">01 <span class="eyebrow-divider">/</span> TERRENO</p>
+            <h2>Overworld <span class="heading-muted">en chunks</span></h2>
+          </div>
+          <div class="explorer-heading-right">
+            <span class="explored-status"><span class="live-dot"></span> DATOS DEL MUNDO</span>
+            <button class="view-toggle" id="view-toggle" type="button" aria-pressed="false"><span class="toggle-icon">◇</span> PROFUNDIDAD <span class="toggle-switch"></span></button>
+          </div>
+        </div>
+
+        <div class="map-grid" id="map-scrolly">
+          <aside class="map-sidebar">
+            <div class="sidebar-card">
+              <p class="card-kicker">MUNDO SELECCIONADO</p>
+              <div class="selected-world">
+                <span class="world-icon">▦</span>
+                <div><strong>Tacho World 2</strong><small>Overworld · Bedrock</small></div>
+                <span class="world-check">✓</span>
+              </div>
+              <div class="stat-pair">
+                <div><span class="stat-number" id="chunk-count">—</span><span class="stat-label">CHUNKS</span></div>
+                <div><span class="stat-number" id="height-range">—</span><span class="stat-label">RANGO Y</span></div>
+              </div>
+              <div class="sidebar-rule"></div>
+              <div class="map-legend-title">SUPERFICIE</div>
+              <div class="legend-list">
+                <span><i class="legend-swatch grass"></i> Vegetación</span>
+                <span><i class="legend-swatch water"></i> Agua</span>
+                <span><i class="legend-swatch stone"></i> Roca</span>
+                <span><i class="legend-swatch custom"></i> Bloque de add-on</span>
+              </div>
+            </div>
+            <div class="coordinates-card">
+              <div class="coordinates-top"><span class="card-kicker">PUNTO DEL MAPA</span><span class="crosshair">⌖</span></div>
+              <div class="coordinates-value" id="coordinates">X <b>—</b> <span>/</span> Z <b>—</b></div>
+              <p id="surface-info">Selecciona un chunk para ver sus coordenadas.</p>
+            </div>
+            <div class="map-tip"><span>↘</span><p>Desplázate para inclinar el terreno<br>y explorar el mapa en 3D.</p></div>
+          </aside>
+
+          <div class="map-panel">
+            <div class="map-toolbar">
+              <div class="map-label"><span class="map-label-dot"></span> TACHO WORLD 2 <span class="toolbar-slash">/</span> SUPERFICIE</div>
+              <div class="map-tools">
+                <button id="zoom-out" type="button" aria-label="Alejar mapa">−</button>
+                <span id="zoom-value">100%</span>
+                <button id="zoom-in" type="button" aria-label="Acercar mapa">+</button>
+                <span class="toolbar-separator"></span>
+                <button id="reset-view" class="reset-button" type="button">CENTRAR</button>
+              </div>
+            </div>
+            <div class="map-viewport" id="map-viewport">
+              <div class="map-sheet" id="map-sheet">
+                <canvas id="world-map" aria-label="Mapa de superficie explorada de Tacho World 2" role="img"></canvas>
+                <div class="map-grid-lines" aria-hidden="true"></div>
+              </div>
+              <div class="map-compass" aria-hidden="true"><span>N</span><i></i></div>
+              <div class="map-scale"><span></span> <b id="map-scale-label">3 CHUNKS = 48 BLOQUES</b></div>
+              <div class="map-empty" id="map-empty" hidden>
+                <span>◌</span>
+                <strong>Mapa no generado</strong>
+                <p>Vuelve a ejecutar el generador de datos para crear el atlas de Tacho World 2.</p>
+              </div>
+            </div>
+            <div class="map-footer"><span><i class="footer-dot"></i> SUPERFICIE MUESTREADA DEL MUNDO</span><span id="map-bounds">—</span></div>
+          </div>
+        </div>
+        <div class="scroll-caption"><span class="scroll-caption-line"></span><span>EL TERRENO SE ELEVA AL AVANZAR</span><span class="scroll-caption-line"></span></div>
+      </section>
+
+      <section class="addons-section section-shell" id="addons">
+        <div class="addons-heading">
+          <div>
+            <p class="eyebrow">02 <span class="eyebrow-divider">/</span> CONTENIDO</p>
+            <h2>Las capas de <em>tu mundo.</em></h2>
+            <p class="addons-description">Paquetes activos detectados en el mundo. Los recursos de Pokémon se han omitido.</p>
+          </div>
+          <div class="addon-count"><span id="addon-count">—</span><small>ADD-ONS<br>ACTIVOS</small></div>
+        </div>
+        <div class="addon-controls">
+          <label class="search-box"><span aria-hidden="true">⌕</span><input id="addon-search" type="search" placeholder="Buscar add-on..." autocomplete="off"></label>
+          <div class="filter-tabs" role="group" aria-label="Filtrar paquetes">
+            <button class="filter-tab active" data-filter="all" type="button">TODOS</button>
+            <button class="filter-tab" data-filter="behavior" type="button">COMPORTAMIENTO</button>
+            <button class="filter-tab" data-filter="resource" type="button">RECURSOS</button>
+          </div>
+        </div>
+        <div class="addon-layout">
+          <div class="addon-list" id="addon-list" aria-live="polite">
+            <div class="loading-state"><span class="loading-spinner"></span> Cargando paquetes del mundo…</div>
+          </div>
+          <aside class="stack-card">
+            <p class="card-kicker">ESTRUCTURA DEL MUNDO</p>
+            <div class="stack-layer stack-layer-top"><span class="stack-index">03</span><span class="stack-glyph">◈</span><span><strong>Add-ons</strong><small id="stack-addon-count">— capas</small></span></div>
+            <div class="stack-connector"></div>
+            <div class="stack-layer"><span class="stack-index">02</span><span class="stack-glyph">▤</span><span><strong>Recursos</strong><small>Texturas y modelos</small></span></div>
+            <div class="stack-connector"></div>
+            <div class="stack-layer"><span class="stack-index">01</span><span class="stack-glyph">▦</span><span><strong>Minecraft Bedrock</strong><small>Base del mundo</small></span></div>
+            <div class="stack-footnote"><span class="live-dot"></span> PAQUETES ACTIVOS EN TACHO WORLD 2</div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="closing section-shell">
+        <div class="closing-number">03 <span>/</span> NAVEGACIÓN</div>
+        <p>Un mundo enorme.<br><em>Capas por descubrir.</em></p>
+        <a href="#mapa" class="back-to-map">VOLVER AL MAPA <span>↑</span></a>
+      </section>
+    </main>
+
+    <footer class="site-footer"><a class="brand footer-brand" href="#"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>WORLD<span class="brand-light">ATLAS</span></span></a><span>TACHO WORLD 2 <i>·</i> BEDROCK WORLD EXPLORER</span><span class="footer-right">HECHO PARA EXPLORAR</span></footer>
+    <noscript><div class="noscript-note">Activa JavaScript para cargar el mapa y los paquetes del mundo.</div></noscript>
+  </body>
+</html>
