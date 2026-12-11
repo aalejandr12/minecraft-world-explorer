@@ -56,6 +56,7 @@ let cameraPitch = 0.78;
 let cameraTarget = null;
 let cameraPointer = null;
 let terrainHitTiles = [];
+let terrainRenderFrame = 0;
 
 function decodeBase64(value) {
   const binary = atob(value);
@@ -123,6 +124,9 @@ function drawMap() {
     `${surfaceMinY}–${surfaceMaxY}`;
   document.querySelector("#map-bounds").textContent =
     `X ${worldData.map.chunkOrigin.x * 16} … ${(worldData.map.chunkOrigin.x + width * worldData.map.chunkStep) * 16}  /  Z ${worldData.map.chunkOrigin.z * 16} … ${(worldData.map.chunkOrigin.z + height * worldData.map.chunkStep) * 16}`;
+  const savedAreaPercent = worldData.map.sampledChunkCount / (width * height) * 100;
+  document.querySelector("#map-coverage").textContent =
+    `· ${savedAreaPercent.toLocaleString("es-MX", { maximumFractionDigits: 1 })}% DEL RECTÁNGULO CON DATOS`;
   const chunkUnit = worldData.map.chunkStep === 1 ? "CHUNK" : "CHUNKS";
   document.querySelector("#map-scale-label").textContent =
     `${worldData.map.chunkStep} ${chunkUnit} = ${worldData.map.chunkStep * 16} BLOQUES`;
@@ -132,7 +136,7 @@ function drawMap() {
 function renderTerrain3d() {
   if (!forceDepth || !worldData?.map || !terrainCanvas.clientWidth) return;
   const { width, height, chunkOrigin, chunkStep, surfaceMinY, surfaceMaxY } = worldData.map;
-  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelRatio = cameraPointer ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
   const canvasWidth = terrainCanvas.clientWidth;
   const canvasHeight = terrainCanvas.clientHeight;
   terrainCanvas.width = Math.round(canvasWidth * pixelRatio);
@@ -153,6 +157,17 @@ function renderTerrain3d() {
   const extentZ = Math.abs(sine) * width + Math.abs(cosine) * height;
   const projectedHeight = extentZ * pitchCosine + maxElevation * pitchSine;
   const scale = Math.min(canvasWidth * 0.88 / extentX, canvasHeight * 0.78 / projectedHeight) * zoom;
+  const viewRadiusX = canvasWidth / Math.max(2 * scale, 0.001);
+  const viewRadiusZ = canvasHeight / Math.max(2 * scale * pitchCosine, 0.001) +
+    maxElevation * pitchSine / Math.max(pitchCosine, 0.001);
+  const marginX = Math.abs(cosine) * viewRadiusX + Math.abs(sine) * viewRadiusZ + 2;
+  const marginZ = Math.abs(sine) * viewRadiusX + Math.abs(cosine) * viewRadiusZ + 2;
+  const minColumn = Math.max(0, Math.floor(centerX - marginX));
+  const maxColumn = Math.min(width - 1, Math.ceil(centerX + marginX));
+  const centerRow = height - 1 - centerZ;
+  const minRow = Math.max(0, Math.floor(centerRow - marginZ));
+  const maxRow = Math.min(height - 1, Math.ceil(centerRow + marginZ));
+  const renderStride = Math.max(cameraPointer ? 2 : 1, Math.ceil(1.5 / scale));
   const project = (x, z, elevation) => {
     const centeredX = x - centerX;
     const centeredZ = z - centerZ;
@@ -176,26 +191,31 @@ function renderTerrain3d() {
   const tiles = [];
   terrainHitTiles = [];
 
-  for (let row = 0; row < height; row += 1) {
-    for (let column = 0; column < width; column += 1) {
-      const index = row * width + column;
-      if (!present[index]) continue;
-      const elevation = Math.max(0, (heights[index] - surfaceMinY) / verticalScale);
-      const x = column;
-      const z = height - 1 - row;
-      const neighbors = [
-        { x: column, row: row + 1 },
-        { x: column + 1, row },
-        { x: column, row: row - 1 },
-        { x: column - 1, row },
-      ];
-      const corners = [
-        [x - 0.5, z - 0.5],
-        [x + 0.5, z - 0.5],
-        [x + 0.5, z + 0.5],
-        [x - 0.5, z + 0.5],
-      ];
-      const points = corners.map(([cornerX, cornerZ]) => project(cornerX, cornerZ, elevation));
+  const firstRow = Math.floor(minRow / renderStride) * renderStride;
+  const firstColumn = Math.floor(minColumn / renderStride) * renderStride;
+  for (let row = firstRow; row <= maxRow; row += renderStride) {
+    for (let column = firstColumn; column <= maxColumn; column += renderStride) {
+      const tileWidth = Math.min(renderStride, width - column);
+      const tileHeight = Math.min(renderStride, height - row);
+      const tileArea = tileWidth * tileHeight;
+      let sampleCount = 0;
+      let heightTotal = 0;
+      let index = -1;
+
+      for (let sampleRow = row; sampleRow < row + tileHeight; sampleRow += 1) {
+        for (let sampleColumn = column; sampleColumn < column + tileWidth; sampleColumn += 1) {
+          const sampleIndex = sampleRow * width + sampleColumn;
+          if (!present[sampleIndex]) continue;
+          if (index < 0) index = sampleIndex;
+          sampleCount += 1;
+          heightTotal += heights[sampleIndex];
+        }
+      }
+
+      if (sampleCount < Math.ceil(tileArea / 2)) continue;
+      const elevation = Math.max(0, (heightTotal / sampleCount - surfaceMinY) / verticalScale);
+      const x = column + (tileWidth - 1) / 2;
+      const z = height - 1 - (row + (tileHeight - 1) / 2);
       const left = column > 0 && present[index - 1] ? heights[index - 1] : heights[index];
       const above = row > 0 && present[index - width] ? heights[index - width] : heights[index];
       const slope = ((heights[index] - left) + (above - heights[index])) / verticalScale;
@@ -204,40 +224,52 @@ function renderTerrain3d() {
         index,
         column,
         row,
+        sampleColumn: index % width,
+        sampleRow: Math.floor(index / width),
+        tileWidth,
+        tileHeight,
         x,
         z,
         elevation,
         depth: x * sine + z * cosine + elevation,
-        corners,
-        points,
         color: shadeColor(TERRAIN_COLORS[terrain[index]] || TERRAIN_COLORS[0], light),
-        neighbors,
       });
     }
   }
 
   tiles.sort((first, second) => first.depth - second.depth);
   for (const tile of tiles) {
+    const corners = [
+      [tile.x - tile.tileWidth / 2, tile.z - tile.tileHeight / 2],
+      [tile.x + tile.tileWidth / 2, tile.z - tile.tileHeight / 2],
+      [tile.x + tile.tileWidth / 2, tile.z + tile.tileHeight / 2],
+      [tile.x - tile.tileWidth / 2, tile.z + tile.tileHeight / 2],
+    ];
+    const points = corners.map(([cornerX, cornerZ]) =>
+      project(cornerX, cornerZ, tile.elevation));
     for (let edge = 0; edge < 4; edge += 1) {
-      const neighbor = tile.neighbors[edge];
-      if (neighbor.x < 0 || neighbor.x >= width || neighbor.row < 0 || neighbor.row >= height) continue;
-      const neighborIndex = neighbor.row * width + neighbor.x;
+      const neighborColumn = tile.column + (edge === 1 ? tile.tileWidth : edge === 3 ? -tile.tileWidth : 0);
+      const neighborRow = tile.row + (edge === 0 ? tile.tileHeight : edge === 2 ? -tile.tileHeight : 0);
+      if (neighborColumn < 0 || neighborColumn >= width || neighborRow < 0 || neighborRow >= height) continue;
+      const neighborIndex = neighborRow * width + neighborColumn;
       if (!present[neighborIndex] || heights[neighborIndex] >= heights[tile.index]) continue;
       const lower = Math.max(0, (heights[neighborIndex] - surfaceMinY) / verticalScale);
       const next = (edge + 1) % 4;
       const side = [
-        tile.points[edge],
-        tile.points[next],
-        project(...tile.corners[next], lower),
-        project(...tile.corners[edge], lower),
+        points[edge],
+        points[next],
+        project(...corners[next], lower),
+        project(...corners[edge], lower),
       ];
       polygon(side, `rgb(${shadeColor(tile.color, 0.58).join(",")})`);
     }
-    polygon(tile.points, `rgb(${tile.color.join(",")})`);
-    terrainContext.lineWidth = 0.25;
-    terrainContext.strokeStyle = "rgba(8, 14, 10, .22)";
-    terrainContext.stroke();
-    terrainHitTiles.push({ column: tile.column, row: tile.row, points: tile.points });
+    polygon(points, `rgb(${tile.color.join(",")})`);
+    if (scale >= 2) {
+      terrainContext.lineWidth = 0.25;
+      terrainContext.strokeStyle = "rgba(8, 14, 10, .22)";
+      terrainContext.stroke();
+    }
+    terrainHitTiles.push({ column: tile.sampleColumn, row: tile.sampleRow, points });
   }
 
   const markers = [];
@@ -260,6 +292,14 @@ function renderTerrain3d() {
     terrainContext.strokeStyle = "#18231d";
     terrainContext.stroke();
   }
+}
+
+function scheduleTerrainRender() {
+  if (terrainRenderFrame) return;
+  terrainRenderFrame = window.requestAnimationFrame(() => {
+    terrainRenderFrame = 0;
+    renderTerrain3d();
+  });
 }
 
 function setDepthMode(enabled, manual = false) {
@@ -389,7 +429,7 @@ function drawMapMarkers() {
     mapContext.strokeStyle = "#18231d";
     mapContext.stroke();
   }
-  renderTerrain3d();
+  scheduleTerrainRender();
 }
 
 function getLocationAt(x, y) {
@@ -410,7 +450,7 @@ function centerOn(location) {
       x: (location.x / 16 - worldData.map.chunkOrigin.x) / worldData.map.chunkStep,
       z: (location.z / 16 - worldData.map.chunkOrigin.z) / worldData.map.chunkStep,
     };
-    renderTerrain3d();
+    scheduleTerrainRender();
     return;
   }
   const canvasBounds = mapCanvas.getBoundingClientRect();
@@ -517,14 +557,14 @@ function renderToolPanel(tool) {
     const structures = Array.isArray(worldData.structures) ? worldData.structures : [];
     panel.innerHTML = `
       <div class="tool-panel-heading"><div><strong>Estructuras y generación de add-ons</strong>
-        <p>La semilla identifica el mundo, pero no calcula estructuras moddeadas.</p></div>
+        <p>El ZIP incluye recursos y reglas de add-ons; el atlas aún no ejecuta esos generadores.</p></div>
         <span>${structures.length} UBICACIONES</span></div>
       ${structures.length
         ? `<div class="structure-list">${structures.map((item) => `
             <button type="button" class="structure-entry" data-x="${item.x}" data-z="${item.z}">
               <strong>${escapeHtml(item.name)}</strong><small>X ${item.x} · Z ${item.z}</small>
             </button>`).join("")}</div>`
-        : `<p class="tool-note">El ZIP incluye el terreno ya guardado y los paquetes activos, pero no trae un índice de coordenadas de estructuras. No mostramos ubicaciones inventadas: los puntos que encuentres se pueden guardar en Pines.</p>`}
+        : `<p class="tool-note">Las plantillas de estructuras no indican dónde se colocaron en este mundo. El atlas muestra solo coordenadas verificadas; puedes guardar ubicaciones encontradas en Pines.</p>`}
       <div class="generation-pack-list">
         <span class="tool-subheading">ADD-ONS DE GENERACIÓN DETECTADOS</span>
         ${generationPacks.length
@@ -641,7 +681,7 @@ function setZoom(nextZoom) {
   mapSheet.style.setProperty("--map-scale", zoom.toFixed(2));
   document.querySelector("#zoom-value").textContent = `${Math.round(zoom * 100)}%`;
   if (depthOverride === null && worldData?.map) setDepthMode(zoom >= getDetailZoom());
-  renderTerrain3d();
+  scheduleTerrainRender();
 }
 
 function getDetailZoom() {
@@ -809,10 +849,12 @@ terrainCanvas.addEventListener("pointermove", (event) => {
   if (Math.abs(deltaX) + Math.abs(deltaY) > 4) didDrag = true;
   cameraYaw = cameraPointer.yaw + deltaX * 0.008;
   cameraPitch = Math.max(0.35, Math.min(1.25, cameraPointer.pitch + deltaY * 0.005));
-  renderTerrain3d();
+  scheduleTerrainRender();
 });
 terrainCanvas.addEventListener("pointerup", () => {
+  const didMove = didDrag;
   cameraPointer = null;
+  if (didMove) scheduleTerrainRender();
   window.setTimeout(() => { didDrag = false; }, 120);
 });
 terrainCanvas.addEventListener("pointercancel", () => { cameraPointer = null; });
@@ -834,13 +876,13 @@ terrainCanvas.addEventListener("keydown", (event) => {
     return;
   } else return;
   event.preventDefault();
-  renderTerrain3d();
+  scheduleTerrainRender();
 });
 mapViewport.addEventListener("wheel", (event) => {
   event.preventDefault();
   setZoom(zoom * (event.deltaY < 0 ? ZOOM_FACTOR : 1 / ZOOM_FACTOR));
 }, { passive: false });
-window.addEventListener("resize", renderTerrain3d);
+window.addEventListener("resize", scheduleTerrainRender);
 searchInput.addEventListener("input", renderAddons);
 document.querySelectorAll(".filter-tab").forEach((button) => {
   button.addEventListener("click", () => {
